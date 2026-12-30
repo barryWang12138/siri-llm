@@ -11,7 +11,7 @@ import { PROVIDERS, resolveProviderName } from "./providers.mjs";
 
 /** 各类内容允许的最大长度 */
 const LIMIT = { key: 400, model: 200, url: 300, prompt: 8000, line: 200, name: 30 };
-const LOG_LEVELS = ["OFF"];
+const LOG_LEVELS = ["OFF", "ERROR", "WARN", "INFO", "DEBUG", "ALL"];
 /** 控制字符（包括换行和制表符） */
 const CONTROL = /[\u0000-\u001f\u007f]/;
 
@@ -103,7 +103,7 @@ const RULES = {
 		const line = singleLine(raw, "中转地址", LIMIT.url);
 		if (line.error || !line.value) return line;
 		const url = normalizeRelayURL(line.value);
-		return url && !/\s/.test(url) ? ok(url) : fail("中转地址要以 https:// 开头。");
+		return url && !/\s/.test(url) ? ok(url) : fail("中转地址要以 http:// 或 https:// 开头。");
 	},
 	RelayFormat: raw => {
 		const text = raw.trim().toLowerCase();
@@ -179,7 +179,7 @@ const CUSTOM_RULES = {
 	URL: raw => {
 		const line = singleLine(raw, "服务商地址", LIMIT.url);
 		if (line.error || !line.value) return line;
-		return normalizeRelayURL(line.value) ? line : fail("服务商地址必须为不含查询参数、片段或内嵌凭据的 HTTPS URL。");
+		return /^https?:\/\/[^/\s]+/i.test(line.value) && !/\s/.test(line.value) ? line : fail("服务商地址要以 http:// 或 https:// 开头。");
 	},
 	Key: secret("服务商的密钥"),
 	Model: model("模型名称"),

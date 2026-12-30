@@ -155,8 +155,28 @@ export function parseImageResponse(status, body, contentType) {
 	// OpenAI 风格是 data[]；硅基流动等是 images[]
 	const item = json.data?.[0] ?? json.images?.[0];
 	if (item?.b64_json || item?.b64) return { b64: item.b64_json ?? item.b64 };
-	if (typeof item?.url === "string") throw new UpstreamError("拒绝访问模型返回的外部图片地址。");
+	if (typeof item?.url === "string") return { url: item.url };
 	throw new UpstreamError("上游没有返回图片。");
+}
+
+/**
+ * 下载一张图片。
+ * @param {string} url 图片网址
+ * @param {{timeout:number,policy?:string}} options 超时（秒）和请求用的策略
+ * @returns {Promise<Uint8Array>} 图片字节
+ * @throws {UpstreamError} 下载失败时
+ */
+async function downloadImage(url, { timeout, policy }) {
+	let response;
+	try {
+		response = await fetchWithRetry({ url, method: "GET", headers: { Accept: "image/*", "User-Agent": USER_AGENT }, timeout, "binary-mode": true, ...(policy && { policy }) });
+	} catch (error) {
+		throw new UpstreamError(`下载图片失败：${failureText(error)}`);
+	}
+	if (response.status < 200 || response.status >= 300) throw new UpstreamError(`下载图片失败：HTTP ${response.status}`, response.status);
+	const data = response.bodyBytes ?? response.body;
+	if (!ArrayBuffer.isView(data)) throw new UpstreamError("下载图片失败：拿到的不是图片数据。");
+	return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
 }
 
 /**
@@ -207,8 +227,7 @@ export async function generateImage(image, prompt, options = {}) {
 }
 
 export async function readImageResult(result, options) {
-	if (!result?.b64 || typeof result.b64 !== "string" || result.b64.length > MAX_CHUNKS * CHUNK_CHARS || result.b64.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(result.b64)) throw new UpstreamError("仅接受大小受限的内嵌图片数据。");
-	const bytes = base64ToBytes(result.b64);
+	const bytes = result.b64 ? base64ToBytes(result.b64) : await downloadImage(result.url, options);
 	if (bytes.length === 0) throw new UpstreamError("上游返回的图片是空的。");
 	return bytes;
 }

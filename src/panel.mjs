@@ -100,7 +100,18 @@ export function renderPanel(cfg, state, balance) {
  * @returns {Promise<void>} `$done` 被调用后结束
  */
 export async function runPanel() {
-	throw new Error("Security review branch: proxy runtime disabled");
+	try {
+		const args = loadArgs();
+		setLogLevel(args.LogLevel);
+		const cfg = resolveConfig(args);
+		const button = globalThis.$trigger === "button";
+		if (cfg.ok && button) recordTest(await testModel(cfg, { timeout: Math.min(cfg.timeout, TEST_TIMEOUT) }));
+		const balance = cfg.ok ? await getBalance(cfg, { force: button }) : undefined;
+		complete(renderPanel(cfg, readState(), balance));
+	} catch (error) {
+		log.error(error?.message ?? error);
+		complete({ title: TITLE, content: `面板出错了：${error?.message ?? error}`, style: "error" });
+	}
 }
 
 /**

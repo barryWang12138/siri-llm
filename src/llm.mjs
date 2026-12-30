@@ -259,7 +259,17 @@ export function buildRequest(cfg, system, messages, { maxTokens = cfg.maxTokens,
  * @param {string} body 响应体
  * @returns {string} 错误信息（最多 200 字）
  */
-export function errorMessage() { return "上游服务请求失败"; }
+export function errorMessage(body) {
+	let message = body.trim();
+	try {
+		const json = JSON.parse(body);
+		const error = json.error ?? json.message ?? json.detail ?? json;
+		message = typeof error === "string" ? error : (error.message ?? JSON.stringify(error));
+	} catch {
+		// 不是 JSON（比如中转站返回的网页），直接用原文
+	}
+	return message.replace(/\s+/g, " ").slice(0, 200) || "（没有内容）";
+}
 
 /** 「内容不是 JSON」的报错；内容是空的时单独说明，多半是入口没开放这个接口，或被它前面的防护拦了 */
 export function notJsonError(status, body, contentType = "") {

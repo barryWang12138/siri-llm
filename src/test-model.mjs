@@ -18,6 +18,6 @@ export async function testModel(cfg, { text = PING, timeout = cfg.timeout } = {}
 		const sources = reply.annotations?.length ?? 0;
 		return { ...base, ok: true, ms: Date.now() - started, reply: reply.text.trim(), ...(sources > 0 && { sources }) };
 	} catch (error) {
-		return { ...base, ok: false, ms: Date.now() - started, error: "请求失败，请检查服务端连接。" };
+		return { ...base, ok: false, ms: Date.now() - started, error: error?.message ?? String(error) };
 	}
 }

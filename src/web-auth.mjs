@@ -4,14 +4,14 @@ import { Storage } from "./deps.mjs";
  * 设置面板的访问令牌。
  * 面板的地址是固定的，任何网页都可以试着往它发请求，所以修改设置、测试模型这些操作必须带上令牌。
  * 令牌只出现在跳转后的面板地址和面板页面里，别的网页拿不到。
- * 链接超过五分钟就失效，要重新从设置里点一次「反馈与申诉」。
+ * 链接超过两小时没人用就失效，要重新从设置里点一次「反馈与申诉」。
  */
 const KEY = "SiriLLMPanelToken";
 /** 令牌多久没用就失效（毫秒） */
-export const TOKEN_TTL = 5 * 60 * 1000;
+export const TOKEN_TTL = 2 * 60 * 60 * 1000;
 
 /**
- * 生成随机令牌（十六进制）。必须使用系统安全随机数；不可用时拒绝创建令牌。
+ * 生成随机令牌（十六进制）。优先用系统的安全随机数；环境里没有时退回 Math.random。
  * @param {number} [bytes] 随机字节数，默认 16（令牌长 32 个字符）
  * @param {{getRandomValues?:(array:Uint8Array)=>unknown}|undefined} [source] 随机数来源，测试时可以传入替身
  * @returns {string} 令牌
@@ -19,7 +19,7 @@ export const TOKEN_TTL = 5 * 60 * 1000;
 export function randomToken(bytes = 16, source = globalThis.crypto) {
 	const data = new Uint8Array(bytes);
 	if (typeof source?.getRandomValues === "function") source.getRandomValues(data);
-	else throw new Error("安全随机数不可用，拒绝创建令牌。");
+	else for (let i = 0; i < bytes; i++) data[i] = Math.floor(Math.random() * 256);
 	return Array.from(data, byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
@@ -52,6 +52,7 @@ const isLive = (saved, now) => Boolean(saved && typeof saved === "object" && typ
 export function issueToken(now = Date.now()) {
 	const saved = Storage.getItem(KEY, null);
 	if (isLive(saved, now)) {
+		Storage.setItem(KEY, { token: saved.token, t: now });
 		return saved.token;
 	}
 	const token = randomToken();
@@ -60,7 +61,7 @@ export function issueToken(now = Date.now()) {
 }
 
 /**
- * 检查请求带来的令牌。通过时不延长有效期。
+ * 检查请求带来的令牌。通过时顺延有效期。
  * @param {unknown} candidate 请求带来的令牌
  * @param {number} [now] 当前时间（毫秒时间戳），测试时可以传入
  * @returns {boolean} 令牌正确且没过期返回 true
@@ -68,5 +69,6 @@ export function issueToken(now = Date.now()) {
 export function checkToken(candidate, now = Date.now()) {
 	const saved = Storage.getItem(KEY, null);
 	if (typeof candidate !== "string" || !isLive(saved, now) || !sameText(candidate, saved.token)) return false;
+	Storage.setItem(KEY, { token: saved.token, t: now });
 	return true;
 }

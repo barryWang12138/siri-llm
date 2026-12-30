@@ -66,5 +66,19 @@ export function describeAccount(cfg, balance) {
  * @returns {Promise<void>} `$done` 被调用后结束
  */
 export async function run() {
-	throw new Error("Security review branch: proxy runtime disabled");
+	try {
+		const args = loadArgs();
+		setLogLevel(args.LogLevel);
+		if (!isEnabled(args, "account")) {
+			log.info("设置页账号名已在设置里关闭，原样放行");
+			return complete({});
+		}
+		const cfg = resolveConfig(args);
+		const name = describeAccount(cfg, cfg.ok ? await getBalance(cfg) : undefined);
+		log.info(`账号信息：${name}`);
+		complete({ response: { status: 200, headers: { "Content-Type": "application/json; charset=utf-8" }, body: JSON.stringify({ id: accountId(globalThis.$request?.headers), name }) } });
+	} catch (error) {
+		log.error(error?.message ?? error);
+		complete({});
+	}
 }

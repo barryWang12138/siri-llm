@@ -11,7 +11,7 @@ import { notify } from "./notify.mjs";
 import { APP, FIX_HINT, PARAMS } from "./platform.mjs";
 import { recallConversation, rememberConversation } from "./session.mjs";
 import { loadArgs } from "./settings.mjs";
-import { IMAGE_GONE, SIRI_VISION_MODEL_ID, buildComposeBody, buildSiriBody, buildSiriImageBody, deriveSummary, detectRequest, newSessionId, parseSiriRequest, sessionIdOf, stripImages, userText } from "./siri.mjs";
+import { IMAGE_GONE, SIRI_VISION_MODEL_ID, buildComposeBody, buildSiriBody, buildSiriImageBody, deriveSummary, describeShape, detectRequest, newSessionId, parseSiriRequest, sessionIdOf, stripImages, userText } from "./siri.mjs";
 import { recordPass, recordRequest } from "./state.mjs";
 import { noVisionText, visionSummary } from "./vision.mjs";
 
@@ -21,7 +21,7 @@ const FALLBACK_SITE = "https://m.qianwen.com/";
 /** 总共允许的时间用掉大半之后，剩下不足这么多秒就不再发起新的请求（画图、重试），直接说明原因 */
 const MIN_SECONDS = 5;
 
-const reasonOf = () => "请求失败，请检查服务端连接。";
+const reasonOf = error => error?.message ?? String(error);
 /** 把几行字拼成一段，空的行去掉 */
 const lines = (...parts) => parts.filter(Boolean).join("\n");
 /** 请求失败时显示给用户的回答（显示在 Siri 的回答里，或写作工具的正文里）。hint 是原因后面补充的一行建议 */
@@ -37,7 +37,7 @@ const ACTION = { chat: "对话", compose: "创作", vision: "视觉" };
  * @param {unknown} error 捕获到的错误
  * @returns {string} 一句话
  */
-const safeReason = error => (error instanceof SyntaxError ? "数据格式有误" : "请求失败。");
+const safeReason = error => (error instanceof SyntaxError ? "数据格式有误" : reasonOf(error).slice(0, 80));
 
 /**
  * 这条请求没有用上你的模型、原样交给了千问：弹一条通知告诉你。
@@ -55,10 +55,9 @@ const notifyPassThrough = (subtitle, body) => notify("Siri 大模型", subtitle,
 function readRequest(raw, headers) {
 	try {
 		const body = typeof raw === "string" ? JSON.parse(raw) : raw;
-		// 不记录原始请求及其结构。
+		log.debug("Siri 请求结构：", JSON.stringify(describeShape(body)));
 		const format = { ...detectRequest(body), feature: identifyFeature(headerOf(headers, "user-agent"), body) };
 		// 只有 Siri 的话是语音转写出来的，才需要去掉「问千问」这类唤起说法；写作工具里是打字输入的要求，视觉智能是照片
-		if (format.feature === null) return null;
 		const messages = parseSiriRequest(body, { clean: format.feature === "chat" });
 		return messages.length ? { messages, ...format } : null;
 	} catch {
@@ -257,5 +256,51 @@ function buildBody({ mode, feature, contentKey, outcome, messages, continueUrl, 
  * @returns {Promise<void>} `$done` 被调用后结束
  */
 export async function run() {
-	throw new Error("Security review branch: proxy runtime disabled");
+	let finished = false;
+	const finish = payload => {
+		if (finished) return;
+		finished = true;
+		complete(payload);
+	};
+	try {
+		const args = loadArgs();
+		setLogLevel(args.LogLevel);
+		const request = readRequest(globalThis.$request?.body, globalThis.$request?.headers);
+		if (!request) {
+			log.warn("请求体不是预期的 Siri 格式，已原样放行");
+			notifyPassThrough("请求格式看不懂，已交给千问", lines("这条请求不是预期的 Siri 对话，没有用你的模型。", "把日志等级调到 DEBUG 再问一次，日志里会有请求的结构。"));
+			return finish({});
+		}
+
+		const { mode, contentKey, feature } = request;
+		if (!isEnabled(args, feature)) {
+			log.info(`${FEATURE_NAMES[feature]}已在设置里关闭，原样放行`);
+			recordPass(feature);
+			return finish({});
+		}
+		const { session, messages } = openSession(globalThis.$request?.url, request.messages);
+		const cfg = resolveConfig(args);
+		const started = Date.now();
+		const outcome = cfg.ok ? await (mode === "compose" ? compose : feature === "vision" ? see : converse)(cfg, messages, started) : { ok: false, kind: "text", text: lines("还没配置好", `原因：${cfg.error}`, `处理：${FIX_HINT}`), error: cfg.error };
+		const ms = Date.now() - started;
+		recordRequest({ ok: outcome.ok, kind: outcome.kind, feature, provider: cfg.provider, label: cfg.label, model: cfg.model, ms, chars: outcome.text.length, error: outcome.error });
+		log.info(`${outcome.kind === "image" ? "绘图" : ACTION[feature]} ${cfg.label ?? "-"} ${cfg.model ?? "-"} ${outcome.ok ? "成功" : `失败：${outcome.error}`} · ${ms} 毫秒 · ${outcome.text.length} 字`);
+
+		if (outcome.ok) {
+			// 模型看不见照片就不存：存了也用不上，还占着本地存储；生成图只存本地引用，供追问连续改图使用
+			const talk = cfg.vision ? messages : stripImages(messages, IMAGE_GONE);
+			const assistantParts = [{ type: "text", text: outcome.text }];
+			if (outcome.kind === "image" && outcome.image?.id) assistantParts.push({ type: "image_ref", id: outcome.image.id, mime: outcome.image.mime });
+			rememberConversation(session.id, [...talk, { role: "assistant", parts: assistantParts }]);
+		}
+
+		const continueUrl = cfg.site || FALLBACK_SITE;
+		const body = buildBody({ mode, feature, contentKey, outcome, messages, continueUrl, session });
+		finish({ response: { status: 200, headers: SSE_HEADERS, body } });
+	} catch (error) {
+		log.error(reasonOf(error));
+		// 已经交出响应之后才出的错，请求并没有放行，不用通知
+		if (!finished) notifyPassThrough("脚本出错，请求已交给千问", lines(`原因：${safeReason(error)}`, `详细情况看 ${APP} 的日志。`));
+		finish({});
+	}
 }

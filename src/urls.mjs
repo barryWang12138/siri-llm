@@ -8,17 +8,10 @@ export const DEFAULT_AZURE_VERSION = "2024-10-21";
 /** Gemini 原生接口的地址前缀（画图用 :generateContent） */
 export const GEMINI_ROOT = "https://generativelanguage.googleapis.com/v1beta";
 
-/** 严格解析 HTTPS 地址；不接收 URL 内嵌的凭据或反斜杠。 */
-export function httpsURL(raw) {
-	if (typeof raw !== "string" || /[\s\\\u0000-\u001f\u007f#]/.test(raw)) return null;
-	const authority = /^https:\/\/([^/?#]+)/i.exec(raw)?.[1];
-	if (!authority || authority.includes("@")) return null;
-	try {
-		const url = new URL(raw);
-		return url.protocol === "https:" && url.hostname && !url.username && !url.password && !url.hash ? url : null;
-	} catch { return null; }
-}
-const isHost = host => raw => httpsURL(raw.trim())?.hostname === host;
+const isHost = host => {
+	const pattern = new RegExp(`^https://${host.replaceAll(".", "\\.")}(?:[/:?#]|$)`, "i");
+	return url => pattern.test(url.trim());
+};
 
 /**
  * 这个地址是不是 Google 的 Gemini 接口（官方的 OpenAI 兼容地址 …/v1beta/openai 也算）。
@@ -42,16 +35,14 @@ export const isOpenAIURL = isHost("api.openai.com");
 export const isXAIURL = isHost("api.x.ai");
 
 /**
- * 规范中转地址：必须为 HTTPS；只写了域名时自动补 /v1。
+ * 规范中转地址：必须以 http(s):// 开头；只写了域名时自动补 /v1。
  * @param {string} raw 用户填写的地址
  * @returns {string} 规范后的地址；不合法时返回空字符串
  */
 export function normalizeRelayURL(raw) {
-	const text = String(raw ?? "").trim();
-	const url = httpsURL(text);
-	if (!url || text.includes("?")) return "";
-	const path = url.pathname.replace(/\/+$/, "");
-	return url.origin + (path || "/v1");
+	const url = raw.trim().replace(/\/+$/, "");
+	if (!/^https?:\/\/[^/\s]+/i.test(url)) return "";
+	return /^https?:\/\/[^/]+$/i.test(url) ? `${url}/v1` : url;
 }
 
 /**
@@ -62,12 +53,11 @@ export function normalizeRelayURL(raw) {
  * @returns {{baseURL:string,apiVersion:string}|null} 资源地址和 api-version；不合法时返回 null
  */
 export function normalizeAzureURL(raw) {
-	const url = httpsURL(String(raw ?? "").trim());
-	if (!url) return null;
-	const params = [...url.searchParams.entries()];
-	if (params.some(([key]) => key !== "api-version") || params.length > 1) return null;
-	const version = params[0]?.[1] ?? DEFAULT_AZURE_VERSION;
-	if (!/^[A-Za-z0-9-]{1,32}$/.test(version)) return null;
-	const head = url.origin + url.pathname.replace(/\/+$/, "");
-	return { baseURL: head.replace(/\/openai(?:\/(?:deployments\/[^/]+(?:\/.*)?|v1(?:\/.*)?))?$/i, ""), apiVersion: version };
+	const text = raw.trim();
+	const cut = text.indexOf("?");
+	const head = (cut < 0 ? text : text.slice(0, cut)).replace(/\/+$/, "");
+	if (!/^https?:\/\/[^/\s]+/i.test(head)) return null;
+	const query = cut < 0 ? "" : text.slice(cut + 1);
+	const version = /(?:^|&)api-version=([^&#\s]+)/i.exec(query)?.[1];
+	return { baseURL: head.replace(/\/openai(?:\/(?:deployments\/[^/]+(?:\/.*)?|v1(?:\/.*)?))?$/i, ""), apiVersion: version ?? DEFAULT_AZURE_VERSION };
 }
