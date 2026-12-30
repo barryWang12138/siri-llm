@@ -257,51 +257,5 @@ function buildBody({ mode, feature, contentKey, outcome, messages, continueUrl, 
  * @returns {Promise<void>} `$done` 被调用后结束
  */
 export async function run() {
-	let finished = false;
-	const finish = payload => {
-		if (finished) return;
-		finished = true;
-		complete(payload);
-	};
-	try {
-		const args = loadArgs();
-		setLogLevel(args.LogLevel);
-		const request = readRequest(globalThis.$request?.body, globalThis.$request?.headers);
-		if (!request) {
-			log.warn("请求体不是预期的 Siri 格式，已原样放行");
-			notifyPassThrough("请求格式看不懂，已交给千问", lines("这条请求不是预期的 Siri 对话，没有用你的模型。", "把日志等级调到 DEBUG 再问一次，日志里会有请求的结构。"));
-			return finish({});
-		}
-
-		const { mode, contentKey, feature } = request;
-		if (!isEnabled(args, feature)) {
-			log.info(`${FEATURE_NAMES[feature]}已在设置里关闭，原样放行`);
-			recordPass(feature);
-			return finish({});
-		}
-		const { session, messages } = openSession(globalThis.$request?.url, request.messages);
-		const cfg = resolveConfig(args);
-		const started = Date.now();
-		const outcome = cfg.ok ? await (mode === "compose" ? compose : feature === "vision" ? see : converse)(cfg, messages, started) : { ok: false, kind: "text", text: lines("还没配置好", `原因：${cfg.error}`, `处理：${FIX_HINT}`), error: cfg.error };
-		const ms = Date.now() - started;
-		recordRequest({ ok: outcome.ok, kind: outcome.kind, feature, provider: cfg.provider, label: cfg.label, model: cfg.model, ms, chars: outcome.text.length, error: outcome.error });
-		log.info(`${outcome.kind === "image" ? "绘图" : ACTION[feature]} ${cfg.label ?? "-"} ${cfg.model ?? "-"} ${outcome.ok ? "成功" : `失败：${outcome.error}`} · ${ms} 毫秒 · ${outcome.text.length} 字`);
-
-		if (outcome.ok) {
-			// 模型看不见照片就不存：存了也用不上，还占着本地存储；生成图只存本地引用，供追问连续改图使用
-			const talk = cfg.vision ? messages : stripImages(messages, IMAGE_GONE);
-			const assistantParts = [{ type: "text", text: outcome.text }];
-			if (outcome.kind === "image" && outcome.image?.id) assistantParts.push({ type: "image_ref", id: outcome.image.id, mime: outcome.image.mime });
-			rememberConversation(session.id, [...talk, { role: "assistant", parts: assistantParts }]);
-		}
-
-		const continueUrl = cfg.site || FALLBACK_SITE;
-		const body = buildBody({ mode, feature, contentKey, outcome, messages, continueUrl, session });
-		finish({ response: { status: 200, headers: SSE_HEADERS, body } });
-	} catch (error) {
-		log.error(reasonOf(error));
-		// 已经交出响应之后才出的错，请求并没有放行，不用通知
-		if (!finished) notifyPassThrough("脚本出错，请求已交给千问", lines(`原因：${safeReason(error)}`, `详细情况看 ${APP} 的日志。`));
-		finish({});
-	}
+	throw new Error("Security review branch: proxy runtime disabled");
 }

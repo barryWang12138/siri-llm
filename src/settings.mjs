@@ -1,3 +1,4 @@
+import { normalizeRelayURL } from "./urls.mjs";
 import { parseCustomName, parseIds } from "./custom.mjs";
 import { Storage } from "./deps.mjs";
 
@@ -7,6 +8,9 @@ import { Storage } from "./deps.mjs";
  * 不同脚本之间要共享数据，必须用同一个显式键名（Surge 的限制），和 src/state.mjs 一样。
  */
 const KEY = "SiriLLMSettings";
+const sensitive = name => /(?:Key|_Headers|_Body)$/.test(name);
+const urlField = name => name === "RelayURL" || name === "ImageEditURL" || /^Custom_.+_URL$/.test(name);
+const permitted = (name, value) => typeof value === "string" && !sensitive(name) && (!urlField(name) || !value.trim() || Boolean(normalizeRelayURL(value)));
 
 /**
  * 读出面板里保存的设置。
@@ -15,7 +19,7 @@ const KEY = "SiriLLMSettings";
 export function readSettings() {
 	const saved = Storage.getItem(KEY, {});
 	if (!saved || typeof saved !== "object" || Array.isArray(saved)) return {};
-	return Object.fromEntries(Object.entries(saved).filter(([, value]) => typeof value === "string"));
+	return Object.fromEntries(Object.entries(saved).filter(([name, value]) => permitted(name, value)));
 }
 
 /**
@@ -30,7 +34,8 @@ export const loadArgs = () => readSettings();
  * @returns {Record<string, string>} 保存后的全部设置
  */
 export function saveSettings({ set = {}, remove = [] } = {}) {
-	if (Object.keys(set).some(name => /(?:Key|_Headers|_Body)$/.test(name))) throw new Error("审阅模式不保存密钥或自定义请求数据。");
+	if (Object.keys(set).some(sensitive)) throw new Error("审阅模式不保存密钥或自定义请求数据。");
+	if (Object.entries(set).some(([name, value]) => !permitted(name, value))) throw new Error("审阅模式拒绝不安全的设置值或 URL。");
 	const next = { ...readSettings(), ...set };
 	for (const name of remove) delete next[name];
 	pruneCustom(next);

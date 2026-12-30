@@ -136,3 +136,50 @@ test("NAS module contains only fixed-format precise DIRECT rules and no executab
     assert.match(file,/^#!arguments=GatewayHost:magpie\.invalid,GatewayIPv4:192\.0\.2\.1$/m);
     assert.doesNotMatch(file,/\[(?:MITM|Script|URL Rewrite|Host|General)\]|script-path=|https?:\/\//i);
 });
+
+test("reject query, fragment, and userinfo in all configured URL fields before panel display", () => {
+    clearSettings();
+    const key="SYNTHETIC-ONLY-CANARY";
+    const urls=[
+        "https://nas.example.invalid/v1?key="+key,
+        "https://nas.example.invalid/v1#"+key,
+        "https://"+key+"@nas.example.invalid/v1",
+        "https://@nas.example.invalid/v1",
+        "https://nas.example.invalid/v1?",
+        "https://nas.example.invalid/v1#",
+        "https:///nas.example.invalid/v1"
+    ];
+    for (const field of ["RelayURL","ImageEditURL","Custom_abc_URL"]) {
+        for (const url of urls) {
+            const values={CustomIds:"abc",[field]:url};
+            const result=normalizeValues(values);
+            assert.equal(result.errors.length,1,field);
+            assert.equal(JSON.stringify(result).includes(key),false);
+            assert.throws(()=>saveSettings({set:values}),/不安全/);
+        }
+    }
+    const good=normalizeValues({CustomIds:"abc",Custom_abc_URL:"https://nas.example.invalid/v1"});
+    assert.deepEqual(good.errors,[]);
+    saveSettings({set:good.values});
+    assert.equal(loadArgs().Custom_abc_URL,"https://nas.example.invalid/v1");
+    // Simulate a stale test-only setting outside normal validation. Never read it into the panel view.
+    Storage.setItem("SiriLLMSettings",{CustomIds:"abc",Custom_abc_URL:urls[0],RelayKey:key});
+    assert.equal(JSON.stringify(buildView()).includes(key),false);
+    clearSettings();
+});
+
+test("direct calls to dormant proxy runtime functions fail before reading proxy globals", async () => {
+    const fixtures=["$request","$argument","$trigger","$task","$httpClient","$persistentStore","$done"];
+    const descriptors=fixtures.map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)]);
+    let accessed=0;
+    try {
+        for (const key of fixtures) Object.defineProperty(globalThis,key,{configurable:true,get(){accessed++;throw Error("unexpected proxy global access");}});
+        for (const [file, method] of [["main","run"],["account","run"],["web","run"],["serve-image","run"],["panel","runPanel"]]) {
+            const mod=await import("../src/"+file+".mjs");
+            await assert.rejects(async()=>mod[method](),/proxy runtime disabled/);
+        }
+        assert.equal(accessed,0);
+    } finally {
+        for (const [key,d] of descriptors) { if (d) Object.defineProperty(globalThis,key,d); else delete globalThis[key]; }
+    }
+});

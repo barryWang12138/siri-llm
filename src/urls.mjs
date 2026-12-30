@@ -10,7 +10,9 @@ export const GEMINI_ROOT = "https://generativelanguage.googleapis.com/v1beta";
 
 /** 严格解析 HTTPS 地址；不接收 URL 内嵌的凭据或反斜杠。 */
 export function httpsURL(raw) {
-	if (typeof raw !== "string" || !/^https:\/\//i.test(raw) || /[\s\\\u0000-\u001f\u007f]/.test(raw)) return null;
+	if (typeof raw !== "string" || /[\s\\\u0000-\u001f\u007f#]/.test(raw)) return null;
+	const authority = /^https:\/\/([^/?#]+)/i.exec(raw)?.[1];
+	if (!authority || authority.includes("@")) return null;
 	try {
 		const url = new URL(raw);
 		return url.protocol === "https:" && url.hostname && !url.username && !url.password && !url.hash ? url : null;
@@ -45,8 +47,9 @@ export const isXAIURL = isHost("api.x.ai");
  * @returns {string} 规范后的地址；不合法时返回空字符串
  */
 export function normalizeRelayURL(raw) {
-	const url = httpsURL(String(raw ?? "").trim());
-	if (!url || url.search) return "";
+	const text = String(raw ?? "").trim();
+	const url = httpsURL(text);
+	if (!url || text.includes("?")) return "";
 	const path = url.pathname.replace(/\/+$/, "");
 	return url.origin + (path || "/v1");
 }

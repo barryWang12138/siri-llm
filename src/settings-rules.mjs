@@ -1,4 +1,3 @@
-import { httpsURL } from "./urls.mjs";
 import { IMAGE_PROVIDERS, TIMEOUT, normalizeRelayURL } from "./config.mjs";
 import { FORMATS, MAX_CUSTOM, TOKEN_FIELDS, VISION_MODES, isCustomId, parseBody, parseCustomName, parseHeaders, parseProviderId } from "./custom.mjs";
 import { FEATURES } from "./features.mjs";
@@ -180,7 +179,7 @@ const CUSTOM_RULES = {
 	URL: raw => {
 		const line = singleLine(raw, "服务商地址", LIMIT.url);
 		if (line.error || !line.value) return line;
-		return httpsURL(line.value) ? line : fail("服务商地址必须是无内嵌凭据的 HTTPS URL。");
+		return normalizeRelayURL(line.value) ? line : fail("服务商地址必须为不含查询参数、片段或内嵌凭据的 HTTPS URL。");
 	},
 	Key: secret("服务商的密钥"),
 	Model: model("模型名称"),
