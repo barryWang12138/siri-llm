@@ -1,3 +1,5 @@
+**本 Fork 仅固定资源版本，不改变原项目功能。** [固定版本审计说明](FROZEN-AUDIT.md) · [校验摘要](SHA256SUMS-frozen.txt)。原版 HTTPS 解密等风险不因固定版本消失；Hako 未完成真机验证。
+
 <p align="center">
   <img src="icons/siri-llm.png" width="180" alt="Siri 大模型图标">
 </p>
@@ -35,25 +37,25 @@ Gemini、ChatGPT 和 Grok 可以基于你发来的照片或刚画的图改图。
 
 ### Surge/Egern 模块
 
-https://raw.githubusercontent.com/SirilLM/siri-llm/main/Siri.LLM.sgmodule
+https://raw.githubusercontent.com/barryWang12138/siri-llm/8e5ec446003ad6060859c8ad4db7f181d9e23fe9/Siri.LLM.sgmodule
 
 ### Loon 插件
 
-https://raw.githubusercontent.com/SirilLM/siri-llm/main/Siri.LLM.lpx
+https://raw.githubusercontent.com/barryWang12138/siri-llm/8e5ec446003ad6060859c8ad4db7f181d9e23fe9/Siri.LLM.lpx
 
 ### Quantumult X 远程重写
 
-https://raw.githubusercontent.com/SirilLM/siri-llm/main/Siri.LLM.quanx.conf
+https://raw.githubusercontent.com/barryWang12138/siri-llm/8e5ec446003ad6060859c8ad4db7f181d9e23fe9/Siri.LLM.quanx.conf
 
 ### Stash 覆写
 
-https://raw.githubusercontent.com/SirilLM/siri-llm/main/Siri.LLM.stoverride
+https://raw.githubusercontent.com/barryWang12138/siri-llm/8e5ec446003ad6060859c8ad4db7f181d9e23fe9/Siri.LLM.stoverride
 
 覆写参数需要 Stash 5.0 及以上。
 
 ### Shadowrocket 模块
 
-https://raw.githubusercontent.com/SirilLM/siri-llm/main/Siri.LLM.shadowrocket.sgmodule
+https://raw.githubusercontent.com/barryWang12138/siri-llm/8e5ec446003ad6060859c8ad4db7f181d9e23fe9/Siri.LLM.shadowrocket.sgmodule
 
 脚本用 WebView 引擎，需要 Shadowrocket 2.2.78 及以上。
 

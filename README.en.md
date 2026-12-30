@@ -1,3 +1,5 @@
+**This fork pins resource versions without changing upstream functionality.** [Frozen audit](FROZEN-AUDIT.md) · [SHA-256 checksums](SHA256SUMS-frozen.txt). HTTPS interception and existing privacy risks remain; Hako device compatibility is unverified.
+
 <p align="center">
   <img src="icons/siri-llm.png" width="180" alt="Siri LLM icon">
 </p>
@@ -35,25 +37,25 @@ Enable MITM and trust the certificate first, then install for your tool.
 
 ### Surge/Egern Module
 
-https://raw.githubusercontent.com/SirilLM/siri-llm/main/Siri.LLM.sgmodule
+https://raw.githubusercontent.com/barryWang12138/siri-llm/8e5ec446003ad6060859c8ad4db7f181d9e23fe9/Siri.LLM.sgmodule
 
 ### Loon Plugin
 
-https://raw.githubusercontent.com/SirilLM/siri-llm/main/Siri.LLM.lpx
+https://raw.githubusercontent.com/barryWang12138/siri-llm/8e5ec446003ad6060859c8ad4db7f181d9e23fe9/Siri.LLM.lpx
 
 ### Quantumult X Remote Rewrite
 
-https://raw.githubusercontent.com/SirilLM/siri-llm/main/Siri.LLM.quanx.conf
+https://raw.githubusercontent.com/barryWang12138/siri-llm/8e5ec446003ad6060859c8ad4db7f181d9e23fe9/Siri.LLM.quanx.conf
 
 ### Stash Override
 
-https://raw.githubusercontent.com/SirilLM/siri-llm/main/Siri.LLM.stoverride
+https://raw.githubusercontent.com/barryWang12138/siri-llm/8e5ec446003ad6060859c8ad4db7f181d9e23fe9/Siri.LLM.stoverride
 
 Override arguments require Stash 5.0 or later.
 
 ### Shadowrocket Module
 
-https://raw.githubusercontent.com/SirilLM/siri-llm/main/Siri.LLM.shadowrocket.sgmodule
+https://raw.githubusercontent.com/barryWang12138/siri-llm/8e5ec446003ad6060859c8ad4db7f181d9e23fe9/Siri.LLM.shadowrocket.sgmodule
 
 Scripts use the WebView engine, requiring Shadowrocket 2.2.78 or later.
 
