@@ -5,7 +5,7 @@
 	"description": "Offline security review of SiriLLM",
 	"type": "module",
 	"scripts": {
-		"test": "node --test test/security-hardening.test.mjs",
+		"test": "node --test test/security-hardening.test.mjs magpie-hako/text-adapter.test.mjs",
 		"build": "node build.mjs"
 	},
 	"engines": {

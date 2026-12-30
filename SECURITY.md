@@ -1,3 +1,7 @@
+# Experimental adapter notice
+
+The original offline review boundary below remains in effect for the legacy source. The separate experimental text-only adapter in magpie-hako is not the legacy deployment or a production verification; see its README for the limited scope, TLS trust, and client failure caveats.
+
 # 安全整改边界
 
 本分支不是部署版本。旨在保留原项目许可证和历史，进行离线防御性修正。未扩大或添加任何拦截域、规则或证书操作；没有可导入的 MITM 模块。

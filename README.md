@@ -1,3 +1,7 @@
+# SiriLLM 安全审阅及 Magpie 文本适配
+
+新增独立实验组件：[Magpie 专用文本问答适配](magpie-hako/README.md)。它只面向本人设备、本人网关的普通文字请求，使用冻结 HTTPS JS；已做合成模拟测试，**未进行 Hako/iOS 真机验证，仍有代理 HTTPS 解密和客户端回退风险**。下面的安全审阅主体仍保持禁用状态。
+
 # SiriLLM 离线安全审阅分支
 
 基线：上游 SirilLM/siri-llm 1.7.0（a4e7673438c1e3d085c6305bd7bf123e621667e5）。

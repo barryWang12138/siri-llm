@@ -1,3 +1,7 @@
+# SiriLLM security review and experimental Magpie text adapter
+
+The separate [text-only Magpie experiment](magpie-hako/README.md) is for an owner-controlled device and gateway. Mock-tested only; no live iOS/Hako verification, and HTTPS decryption at the proxy still carries risk. The offline review branch boundaries below remain unchanged.
+
 # SiriLLM offline security review branch
 
 Upstream baseline: SirilLM/siri-llm 1.7.0, commit a4e7673438c1e3d085c6305bd7bf123e621667e5.
