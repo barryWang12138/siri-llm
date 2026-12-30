@@ -1,21 +1,16 @@
 {
 	"name": "siri-llm",
-	"version": "1.7.0",
+	"version": "1.7.0-audit.1",
 	"private": true,
-	"description": "Surge / Loon / Quantumult X / Stash / Shadowrocket 通用：把 Siri 的通用问答改用你自己的大模型（Grok / Claude / GPT / Gemini / DeepSeek / OpenAI 兼容中转）",
+	"description": "Offline security review of SiriLLM",
 	"type": "module",
 	"scripts": {
-		"build": "node build.mjs",
-		"dev": "node dev/panel-server.mjs",
-		"test": "node --test \"test/*.test.mjs\""
+		"test": "node --test test/security-hardening.test.mjs",
+		"build": "node build.mjs"
 	},
 	"engines": {
 		"node": ">=20.3"
 	},
-	"dependencies": {
-		"@nsnanocat/util": "^2.7.5"
-	},
-	"devDependencies": {
-		"esbuild": "^0.28.2"
-	}
+	"dependencies": {},
+	"devDependencies": {}
 }

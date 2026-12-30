@@ -3,7 +3,7 @@ import { ARGUMENTS } from "./arguments.mjs";
 import { cachedBalance, getBalance, supportsBalance } from "./balance.mjs";
 import { bytesToBase64 } from "./bytes.mjs";
 import { DEFAULT_COMPOSE_PROMPT } from "./compose.mjs";
-import { TIMEOUT, defaultSystemPrompt, maskKey, resolveConfig, resolveImageConfig } from "./config.mjs";
+import { TIMEOUT, defaultSystemPrompt, resolveConfig, resolveImageConfig } from "./config.mjs";
 import { USER_AGENT } from "./constants.mjs";
 import { CUSTOM_FIELDS, FORMATS, MAX_CUSTOM, TEMPLATES, customName, parseIds, parseProviderId } from "./custom.mjs";
 import { describeFeatures } from "./features.mjs";
@@ -93,7 +93,7 @@ export function buildView() {
 		if (SECRET_NAMES.has(name)) {
 			const key = (args[name] ?? "").replace(/^Bearer\s+/i, "");
 			// 只给前端「有没有填」和遮住的样子；太短的密钥连遮住的样子也不给
-			secrets[name] = key ? { hint: key.length > 12 ? maskKey(key) : "" } : null;
+			secrets[name] = key ? { hint: "" } : null;
 		} else {
 			values[name] = args[name] ?? value;
 		}
@@ -103,7 +103,7 @@ export function buildView() {
 	values.ImageProvider = resolveProviderName(args.ImageProvider ?? "") ?? values.ImageProvider;
 	const format = String(values.RelayFormat ?? "").toLowerCase();
 	values.RelayFormat = format === "claude" ? "anthropic" : format || "openai";
-	// 开关统一成 1 / 0（接管项没填、填空都是打开；联网搜索只有填 1 才是打开）
+	// 开关统一成 1 / 0（仅显式 1 打开）
 	for (const item of features) values[item.arg] = item.enabled ? "1" : "0";
 	values.WebSearch = args.WebSearch === "1" ? "1" : "0";
 	// 自定义服务商：编号清单和每一份的设置；密钥和上面一样，只给「有没有填」和遮住的样子
@@ -114,7 +114,9 @@ export function buildView() {
 			const name = customName(id, field);
 			if (field === "Key") {
 				const key = (args[name] ?? "").replace(/^Bearer\s+/i, "");
-				secrets[name] = key ? { hint: key.length > 12 ? maskKey(key) : "" } : null;
+				secrets[name] = key ? { hint: "" } : null;
+			} else if (["Headers", "Body"].includes(field)) {
+				values[name] = "";
 			} else values[name] = args[name] ?? "";
 		}
 	}
@@ -243,7 +245,7 @@ async function models({ values, target }) {
 		const extra = Object.keys(meta).length > 0 ? { meta } : {};
 		return target === "image" ? { ok: true, models: all, hidden: [], ...extra } : { ok: true, models: all.filter(isChatModel), hidden: all.filter(id => !isChatModel(id)), ...extra };
 	} catch (error) {
-		return { ok: false, error: failureText(error) };
+		return { ok: false, error: "请求失败，请检查服务端连接。" };
 	}
 }
 
@@ -269,7 +271,7 @@ async function draw({ values, prompt, taskId }) {
 		const info = inspectImage(bytes);
 		return { ok: true, ...base, tasks: imageTasks(image), ms: Date.now() - started, mime: info.mime, width: info.width, height: info.height, size: bytes.length, b64: bytesToBase64(bytes) };
 	} catch (error) {
-		return { ok: false, ...base, tasks: imageTasks(image), ms: Date.now() - started, error: failureText(error) };
+		return { ok: false, ...base, tasks: imageTasks(image), ms: Date.now() - started, error: "请求失败，请检查服务端连接。" };
 	}
 }
 

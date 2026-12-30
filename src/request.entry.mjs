@@ -1,3 +1,1 @@
-import { run } from "./main.mjs";
-
-run();
+throw new Error("Security review branch: proxy runtime is disabled.");

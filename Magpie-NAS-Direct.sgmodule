@@ -1,0 +1,9 @@
+#!name=Magpie NAS 直连（仅静态分流）
+#!desc=只让自己指定的 Magpie 网关域名或 IPv4 地址走直连；不解密 HTTPS、不执行脚本、不改变 Siri。默认值是保留测试地址，请先在模块设置中改成实际地址。
+#!version=1.0.0
+#!arguments=GatewayHost:magpie.invalid,GatewayIPv4:192.0.2.1
+#!arguments-desc=GatewayHost：网关完整域名，不填协议或端口；GatewayIPv4：NAS IPv4，不填端口或掩码。按实际访问方式填其中一项，另一项保留默认值。不要填 API Key。
+
+[Rule]
+DOMAIN,{{{GatewayHost}}},DIRECT
+IP-CIDR,{{{GatewayIPv4}}}/32,DIRECT,no-resolve

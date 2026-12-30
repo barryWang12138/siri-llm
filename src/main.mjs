@@ -11,7 +11,7 @@ import { notify } from "./notify.mjs";
 import { APP, FIX_HINT, PARAMS } from "./platform.mjs";
 import { recallConversation, rememberConversation } from "./session.mjs";
 import { loadArgs } from "./settings.mjs";
-import { IMAGE_GONE, SIRI_VISION_MODEL_ID, buildComposeBody, buildSiriBody, buildSiriImageBody, deriveSummary, describeShape, detectRequest, newSessionId, parseSiriRequest, sessionIdOf, stripImages, userText } from "./siri.mjs";
+import { IMAGE_GONE, SIRI_VISION_MODEL_ID, buildComposeBody, buildSiriBody, buildSiriImageBody, deriveSummary, detectRequest, newSessionId, parseSiriRequest, sessionIdOf, stripImages, userText } from "./siri.mjs";
 import { recordPass, recordRequest } from "./state.mjs";
 import { noVisionText, visionSummary } from "./vision.mjs";
 
@@ -21,7 +21,7 @@ const FALLBACK_SITE = "https://m.qianwen.com/";
 /** 总共允许的时间用掉大半之后，剩下不足这么多秒就不再发起新的请求（画图、重试），直接说明原因 */
 const MIN_SECONDS = 5;
 
-const reasonOf = error => error?.message ?? String(error);
+const reasonOf = () => "请求失败，请检查服务端连接。";
 /** 把几行字拼成一段，空的行去掉 */
 const lines = (...parts) => parts.filter(Boolean).join("\n");
 /** 请求失败时显示给用户的回答（显示在 Siri 的回答里，或写作工具的正文里）。hint 是原因后面补充的一行建议 */
@@ -37,7 +37,7 @@ const ACTION = { chat: "对话", compose: "创作", vision: "视觉" };
  * @param {unknown} error 捕获到的错误
  * @returns {string} 一句话
  */
-const safeReason = error => (error instanceof SyntaxError ? "数据格式有误" : reasonOf(error).slice(0, 80));
+const safeReason = error => (error instanceof SyntaxError ? "数据格式有误" : "请求失败。");
 
 /**
  * 这条请求没有用上你的模型、原样交给了千问：弹一条通知告诉你。
@@ -55,9 +55,10 @@ const notifyPassThrough = (subtitle, body) => notify("Siri 大模型", subtitle,
 function readRequest(raw, headers) {
 	try {
 		const body = typeof raw === "string" ? JSON.parse(raw) : raw;
-		log.debug("Siri 请求结构：", JSON.stringify(describeShape(body)));
+		// 不记录原始请求及其结构。
 		const format = { ...detectRequest(body), feature: identifyFeature(headerOf(headers, "user-agent"), body) };
 		// 只有 Siri 的话是语音转写出来的，才需要去掉「问千问」这类唤起说法；写作工具里是打字输入的要求，视觉智能是照片
+		if (format.feature === null) return null;
 		const messages = parseSiriRequest(body, { clean: format.feature === "chat" });
 		return messages.length ? { messages, ...format } : null;
 	} catch {

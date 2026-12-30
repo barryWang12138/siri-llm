@@ -1,4 +1,3 @@
-import { parseArgument } from "./config.mjs";
 import { parseCustomName, parseIds } from "./custom.mjs";
 import { Storage } from "./deps.mjs";
 
@@ -23,7 +22,7 @@ export function readSettings() {
  * 当前生效的参数：模块参数，再用面板里保存的设置盖在上面。所有脚本都从这里取配置。
  * @returns {Record<string, string>} 交给 resolveConfig 的参数
  */
-export const loadArgs = () => ({ ...parseArgument(globalThis.$argument), ...readSettings() });
+export const loadArgs = () => readSettings();
 
 /**
  * 保存设置（调用前要先用 normalizeValues 校验）。
@@ -31,6 +30,7 @@ export const loadArgs = () => ({ ...parseArgument(globalThis.$argument), ...read
  * @returns {Record<string, string>} 保存后的全部设置
  */
 export function saveSettings({ set = {}, remove = [] } = {}) {
+	if (Object.keys(set).some(name => /(?:Key|_Headers|_Body)$/.test(name))) throw new Error("审阅模式不保存密钥或自定义请求数据。");
 	const next = { ...readSettings(), ...set };
 	for (const name of remove) delete next[name];
 	pruneCustom(next);

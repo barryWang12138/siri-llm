@@ -1,3 +1,1 @@
-import { run } from "./serve-image.mjs";
-
-run();
+throw new Error("Security review branch: proxy runtime is disabled.");

@@ -10,7 +10,7 @@ import { pageHeaders, renderNoticePage, renderPanelPage } from "./web-page.mjs";
 const TOKEN_HEADER = "x-siri-token";
 const EXPIRED = ["回到 iOS 设置，点千问的「反馈与申诉」。", "会重新打开设置面板。"];
 
-const reasonOf = error => error?.message ?? String(error);
+const reasonOf = () => "请求失败。";
 
 /**
  * 看请求落在哪个地址上。

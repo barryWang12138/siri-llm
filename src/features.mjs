@@ -8,7 +8,7 @@
  * 所以按 User-Agent 的开头来认，版本号不管。User-Agent 没认出来时，再看请求体里的
  * response_configuration_group_id（siri.…、compose_…、siri.visualIntelligence…）。
  *
- * 每一项都有开关：打开 = 用你设置的模型处理；关闭 = 原样交给千问。默认全部打开。
+ * 每一项都有开关：打开 = 用你设置的模型处理；关闭 = 原样交给千问。默认全部关闭，须显式启用。
  * 另外「设置页账号名」不是模型请求，而是 iOS 设置里千问账号信息的接口，也能单独开关。
  */
 
@@ -64,32 +64,30 @@ export const FEATURES = [
 /** 功能 id → 名字，如 compose → 写作工具 */
 export const FEATURE_NAMES = Object.freeze(Object.fromEntries(FEATURES.map(({ id, name }) => [id, name])));
 
-/** 认不出是哪一类时，按 Siri 对话处理（和只有这一种请求的时候一样） */
-const FALLBACK = "chat";
-
 /**
  * 判断一条发往千问对话接口的请求是哪一类功能发的。
  * @param {string} userAgent 请求头里的 User-Agent
- * @param {object} [body] 请求体 JSON（User-Agent 认不出来时才看它）
- * @returns {"chat"|"compose"|"vision"} 功能 id
+ * @param {object} [body] 请求体 JSON
+ * @returns {"chat"|"compose"|"vision"|null} 无法确定或相互冲突时返回 null
  */
 export function identifyFeature(userAgent, body) {
 	const agent = String(userAgent ?? "").trim();
 	const byAgent = FEATURES.find(feature => feature.userAgent?.test(agent));
-	if (byAgent) return byAgent.id;
 	const group = String(body?.configuration?.response_configuration_group_id ?? "");
-	return FEATURES.find(feature => feature.group?.test(group))?.id ?? FALLBACK;
+	const byGroup = FEATURES.find(feature => feature.group?.test(group));
+	// 两项信号不完整或不一致时不将请求归给任何模型功能。
+	return byAgent && byGroup && byAgent.id === byGroup.id ? byAgent.id : null;
 }
 
 /**
- * 这一类功能是不是打开着。没填、填空、填别的都当成打开，只有明确是 0 才算关闭。
+ * 这一类功能是不是打开着。只有明确填 1 才开启；任何未识别项都关闭。
  * @param {Record<string, string>} args 当前生效的参数
  * @param {string} id 功能 id
  * @returns {boolean} 打开着返回 true
  */
 export function isEnabled(args, id) {
 	const feature = FEATURES.find(item => item.id === id);
-	return feature ? args[feature.arg] !== "0" : true;
+	return Boolean(feature && args[feature.arg] === "1");
 }
 
 /**
